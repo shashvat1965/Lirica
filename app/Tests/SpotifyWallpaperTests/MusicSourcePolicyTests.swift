@@ -28,4 +28,13 @@ final class MusicSourcePolicyTests: XCTestCase {
         XCTAssertTrue(MusicSourcePolicy.isChromiumBrowser("com.brave.Browser"))
         XCTAssertFalse(MusicSourcePolicy.isChromiumBrowser("com.apple.Safari"))
     }
+
+    func testDevelopmentBuildsShareOneSource() {
+        XCTAssertEqual(MusicSourcePolicy.canonicalBundle("riff-02a5d424df99fae0"), "dev-build:riff")
+        XCTAssertEqual(MusicSourcePolicy.canonicalBundle("riff-f3f25e8947fe2cf7"), "dev-build:riff")
+        XCTAssertEqual(MusicSourcePolicy.devBuildName("dev-build:riff"), "riff (development builds)")
+        XCTAssertEqual(MusicSourcePolicy.canonicalBundle("io.riff.app"), "io.riff.app")
+        XCTAssertEqual(MusicSourcePolicy.canonicalBundle("com.spotify.client"), "com.spotify.client")
+        XCTAssertEqual(MusicSourcePolicy.canonicalBundle("riff-1234"), "riff-1234")
+    }
 }

@@ -94,7 +94,8 @@ final class NowPlayingAdapter: @unchecked Sendable {
                              artwork: (trackID: String, file: String)?, now: Date) -> Feed? {
         let ownBundle = s["bundleIdentifier"] as? String ?? ""
         let parent = s["parentBundleIdentifier"] as? String ?? ""
-        let bundle = parent.isEmpty ? ownBundle : parent
+        let raw = parent.isEmpty ? ownBundle : parent
+        let bundle = MusicSourcePolicy.canonicalBundle(raw)
         guard let id = trackID(s), !directlyRead.contains(bundle), let title = s["title"] as? String else { return nil }
         let playing = s["playing"] as? Bool == true
         let rate = (s["playbackRate"] as? NSNumber)?.doubleValue ?? 1
@@ -107,7 +108,7 @@ final class NowPlayingAdapter: @unchecked Sendable {
                           duration: Self.seconds(s["durationMicros"]),
                           position: max(0, position), isPlaying: playing)
         return Feed(track: track, bundle: bundle, sourceBundle: ownBundle,
-                    name: s["displayName"] as? String ?? "", pid: pid, isCurrent: pid == currentPID)
+                    name: bundle == raw ? s["displayName"] as? String ?? "" : MusicSourcePolicy.devBuildName(bundle), pid: pid, isCurrent: pid == currentPID)
     }
 
     /// Plays, pauses or skips: MediaRemote commands 2 (toggle), 4 (next) and 5 (previous).

@@ -111,6 +111,43 @@ enum MusicSourcePolicy {
         }
     }
 
+    // MARK: development builds
+
+    private static let devBuildPrefix = "dev-build:"
+    private static let devBuildPattern = try! NSRegularExpression(pattern: "^([A-Za-z][A-Za-z0-9_]*)-[0-9a-f]{16}$")
+
+    /// A binary run straight from a build folder (Cargo names them `riff-02a5d424df99fae0`) has no bundle
+    /// identifier, so Now Playing reports a new name after every rebuild. All of them share one source.
+    static func canonicalBundle(_ bundle: String) -> String {
+        let range = NSRange(bundle.startIndex..., in: bundle)
+        guard let m = devBuildPattern.firstMatch(in: bundle, range: range), let name = Range(m.range(at: 1), in: bundle)
+        else { return bundle }
+        return devBuildPrefix + bundle[name]
+    }
+
+    static func devBuildName(_ bundle: String) -> String {
+        bundle.hasPrefix(devBuildPrefix) ? "\(bundle.dropFirst(devBuildPrefix.count)) (development builds)" : bundle
+    }
+
+    /// Folds sources remembered before `canonicalBundle` existed into their shared entry. Safe to run every launch.
+    static func mergeDevBuilds() {
+        _ = mutateStringDictionary(observedApplicationsKey) { values in
+            var changed = false
+            for key in Array(values.keys) where canonicalBundle(key) != key {
+                values[key] = nil
+                values[canonicalBundle(key)] = devBuildName(canonicalBundle(key))
+                changed = true
+            }
+            return changed
+        }
+        mutateBoolDictionary(applicationOverridesKey) { values in
+            for key in Array(values.keys) where canonicalBundle(key) != key {
+                let value = values.removeValue(forKey: key)
+                values[canonicalBundle(key)] = values[canonicalBundle(key)] ?? value
+            }
+        }
+    }
+
     /// Returns true when the Settings snapshot changed.
     @discardableResult
     static func rememberApplication(bundle: String, name: String) -> Bool {

@@ -1040,8 +1040,12 @@ document.addEventListener("keydown", (e) => {
 
 // ================================================================== Settings
 
+const fmtBytes = (n) => n < 1e6 ? `${Math.round(n / 1e3)} KB` : n < 1e9 ? `${(n / 1e6).toFixed(n < 1e7 ? 1 : 0)} MB` : `${(n / 1e9).toFixed(1)} GB`;
+
 function renderSettings() {
   const v = S.settings || {};
+  if (v.storageBytes == null && !renderSettings.asked) { renderSettings.asked = true; post({ type: "settingAction", action: "measureStorage" }); }
+  if (v.storageBytes != null) renderSettings.asked = false;
   const tg = (key, label) => `<button type="button" class="tg" role="switch" aria-checked="${!!v[key]}" aria-label="${esc(label)}" data-set="${key}"></button>`;
   const row = (label, note, ctl = "", acts = "") => `<div class="pref"><b>${label}</b>${ctl ? `<div class="ctl">${ctl}</div>` : ""}${note ? `<small${note.live ? ' class="live"' : ""}>${esc(note.text ?? note)}</small>` : ""}${acts ? `<div class="acts">${acts}</div>` : ""}</div>`;
   const btn = (action, label, cls = "") => `<button type="button" class="mbtn sm ${cls}" data-act="${action}">${label}</button>`;
@@ -1107,6 +1111,10 @@ function renderSettings() {
         btn("openHistory", "Open History Wall") + btn("clearHistory", "Clear History…", "danger")),
       row("Wallpapers to keep", "Older wallpapers are deleted to save space.", seg("historyKeep", [[50, "50"], [100, "100"], [250, "250"], [500, "500"]])),
       row("Songs in a GIF", "A GIF export uses the newest songs you selected.", seg("historyGIFSongs", [[10, "10"], [20, "20"], [50, "50"]])),
+    ]),
+    card("Storage", [
+      row("Saved data", (v.storageBytes == null ? "Measuring…" : `${fmtBytes(v.storageBytes)} on disk`) + " — History Wall, cached lyrics, template thumbnails and web caches. Templates and settings are kept.", "",
+        btn("clearStorage", "Clear saved data…", "danger")),
     ]),
     card("Templates", [
       row("Your templates", "Templates you make or install live in a folder you can edit.", "",

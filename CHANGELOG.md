@@ -2,7 +2,17 @@
 
 All notable changes to Lirica. Versions follow [semantic versioning](https://semver.org).
 
-## Unreleased
+## 1.7.6 — 2026-12-08
+
+### Added
+- **Clear saved data.** Settings › Storage shows how much Lirica keeps on disk and clears it in one go: the History
+  Wall, cached lyrics, template thumbnails and web caches. Templates and settings are kept.
+
+### Fixed
+- Apps run straight from a build folder (Cargo names them like `riff-02a5d424df99fae0`) no longer add a new row to
+  the music sources list on every rebuild. They share one "(development builds)" entry, and existing rows are merged.
+
+## 1.7.5 — 2026-12-08
 
 ### Changed
 - **History keeps the last 100 wallpapers** by default (Settings › History: 50, 100, 250 or 500). Older ones are
@@ -13,6 +23,7 @@ All notable changes to Lirica. Versions follow [semantic versioning](https://sem
 ### Fixed
 - History no longer saves a new copy every time playback bounces between songs. A song left within 15 seconds is
   dropped, and coming back to a song within 10 minutes reuses its entry.
+- WallpaperAgent's render cache no longer grows without bound.
 
 ## 1.7.3 — 2026-10-16
 

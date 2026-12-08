@@ -53,6 +53,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         engine.onTemplateFilesChanged = { [weak self] in self?.thumbs.invalidateAll(); self?.home?.templateFilesChanged() }
         engine.onMusicSourcesChanged = { [weak self] in self?.home?.pushState() }
         setUpAppFeatures()
+        MusicSourcePolicy.mergeDevBuilds()
         engine.start()
         updater.start()
 
@@ -143,6 +144,45 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         alert.addButton(withTitle: "Cancel")
         alert.buttons.first?.hasDestructiveAction = true
         if alert.runModal() == .alertFirstButtonReturn { history.clear() }
+    }
+
+    // MARK: saved storage
+
+    private var storageBytes: Int64?
+    private var measuringStorage = false
+
+    /// Measures the History Wall and caches in the background, then refreshes Settings.
+    private func measureStorage() {
+        guard !measuringStorage else { return }
+        measuringStorage = true
+        let paths = paths
+        Task {
+            let bytes = await Task.detached { SavedStorage.size(paths) }.value
+            measuringStorage = false
+            storageBytes = bytes
+            home?.pushState()
+        }
+    }
+
+    @objc private func clearStorage() {
+        history.load()
+        NSApp.activate(ignoringOtherApps: true)
+        let size = storageBytes.map { ByteCountFormatter.string(fromByteCount: $0, countStyle: .file) }
+        let alert = NSAlert()
+        alert.messageText = "Clear all saved data?"
+        alert.informativeText = "This deletes \(history.entries.count) History Wall wallpapers, cached lyrics, template thumbnails and "
+            + "web caches\(size.map { " (\($0))" } ?? ""). Your templates and settings are kept. It can't be undone."
+        alert.alertStyle = .warning
+        alert.addButton(withTitle: "Clear Saved Data")
+        alert.addButton(withTitle: "Cancel")
+        alert.buttons.first?.hasDestructiveAction = true
+        guard alert.runModal() == .alertFirstButtonReturn else { return }
+        history.clear()
+        Task {
+            await SavedStorage.clearCaches(paths)
+            storageBytes = nil
+            measureStorage()
+        }
     }
 
     func applicationWillTerminate(_ notification: Notification) {
@@ -347,6 +387,7 @@ extension AppDelegate {
             "historyCount": history.entries.count,
             "historyKeep": history.maxEntries,
             "historyGIFSongs": history.gifSongs,
+            "storageBytes": storageBytes.map { NSNumber(value: $0) } ?? NSNull(),
             "autoUpdate": updater.automatic,
             "version": updater.currentVersion,
             "updateStatus": updater.status ?? "",
@@ -380,7 +421,7 @@ extension AppDelegate {
         case "wallpaperControls": engine.controlsEnabled = on
         case "shareFormat": if let raw = value as? String, let f = ShareCard.Format(rawValue: raw) { shareCard.format = f }
         case "keepHistory": history.enabled = on
-        case "historyKeep": if let n = (value as? NSNumber)?.intValue, HistoryStore.keepChoices.contains(n) { history.load(); history.maxEntries = n }
+        case "historyKeep": if let n = (value as? NSNumber)?.intValue, HistoryStore.keepChoices.contains(n) { history.load(); history.maxEntries = n; measureStorage() }
         case "historyGIFSongs": if let n = (value as? NSNumber)?.intValue, HistoryStore.gifChoices.contains(n) { history.gifSongs = n }
         case "autoUpdate":
             updater.automatic = on
@@ -396,6 +437,8 @@ extension AppDelegate {
         case "share": shareLyricCard()
         case "openHistory": openHistory()
         case "clearHistory": clearHistory()
+        case "clearStorage": clearStorage()
+        case "measureStorage": measureStorage()
         case "openTemplatesFolder": openTemplatesFolder()
         case "openAutomation":
             NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Automation")!)
